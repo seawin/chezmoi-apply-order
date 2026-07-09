@@ -29,6 +29,7 @@ BEGIN {
     buf_prev_filename = ""
     buf_is_phase_first = 0
     phase_first = 0
+    COL_WIDTH = 42
 }
 
 function action_icon(act) {
@@ -51,6 +52,23 @@ function strip_for_compare(s,    t) {
 # 将字符串拆为字符数组
 function split_chars(s, arr) {
     return split(s, arr, "")
+}
+
+# 计算字符串的显示宽度（中文等宽字符占2列）
+function display_width(s,    arr, n, i, w) {
+    n = split_chars(s, arr)
+    w = 0
+    for (i = 1; i <= n; i++) {
+        # ASCII可打印字符占1列，其他（中文等）占2列
+        if (arr[i] ~ /^[\x20-\x7e]$/) w += 1
+        else w += 2
+    }
+    return w
+}
+
+# 输出 n 个空格
+function pad(n,    i) {
+    for (i = 1; i <= n; i++) printf " "
 }
 
 # 找公共前缀的字符数
@@ -121,7 +139,7 @@ function print_filename_with_diff(fname, prev_fname, is_phase_first,    \
     for (i = diff_pos + 1; i <= n; i++) printf "%s", arr[i]
 }
 
-function flush_buf() {
+function flush_buf(    dw, padding) {
     if (buf_filename == "") return
     if (buf_filename ~ /\.tmpl$/) {
         type_tag = DIM "[tmpl]" RESET
@@ -130,7 +148,12 @@ function flush_buf() {
     }
     printf "%2d %s ", buf_seq, type_tag
     print_filename_with_diff(buf_filename, buf_prev_filename, buf_is_phase_first)
-    printf "  %s\n", DIM buf_actions RESET
+    # 对齐：计算文件名显示宽度，补足空格
+    dw = display_width(buf_filename)
+    padding = COL_WIDTH - dw
+    if (padding < 2) padding = 2
+    pad(padding)
+    printf "%s\n", DIM buf_actions RESET
     buf_filename = ""
     buf_actions = ""
     buf_seq = 0
