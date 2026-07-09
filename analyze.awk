@@ -1,15 +1,24 @@
-#!/usr/bin/awk -f
+#!/usr/bin/env gawk -f
 # 分析 chezmoi 执行顺序日志
-# 用法: awk -f analyze.awk chezmoi-exec-order.log
+# 用法: gawk -f analyze.awk chezmoi-exec-order.log
 
 BEGIN {
+    # 检查是否为 gawk
+    if (PROCINFO["version"] == "") {
+        print "⚠ 警告: 此脚本需要 gawk（GNU awk）才能正确处理中文字符" > "/dev/stderr"
+        print "  安装: brew install gawk" > "/dev/stderr"
+        print "  运行: gawk -f analyze.awk <日志文件>" > "/dev/stderr"
+        print "" > "/dev/stderr"
+    }
+
     prev_phase = ""
     prev_files = ""
     seq = 0
+    prev_filename = ""
     YELLOW = "\033[33m"
     GREEN = "\033[32m"
     CYAN = "\033[36m"
-    RED = "\033[31m"
+    MAGENTA = "\033[35m"
     DIM = "\033[2m"
     BOLD = "\033[1m"
     RESET = "\033[0m"
@@ -17,6 +26,9 @@ BEGIN {
     buf_filename = ""
     buf_actions = ""
     buf_seq = 0
+    buf_prev_filename = ""
+    buf_is_phase_first = 0
+    phase_first = 0
 }
 
 function action_icon(act) {
@@ -26,6 +38,89 @@ function action_icon(act) {
     else return act
 }
 
+# 去掉 chezmoi 前缀和 .tmpl 后缀，得到排序用的目标名
+function strip_for_compare(s,    t) {
+    t = s
+    sub(/^run_before_/, "", t)
+    sub(/^run_after_/, "", t)
+    sub(/^run_/, "", t)
+    sub(/\.tmpl$/, "", t)
+    return t
+}
+
+# 将字符串拆为字符数组
+function split_chars(s, arr) {
+    return split(s, arr, "")
+}
+
+# 找公共前缀的字符数
+function common_prefix_len(a, b,    arr_a, arr_b, la, lb, lmin, i) {
+    la = split_chars(a, arr_a)
+    lb = split_chars(b, arr_b)
+    lmin = (la < lb) ? la : lb
+    for (i = 1; i <= lmin; i++) {
+        if (arr_a[i] != arr_b[i]) return i - 1
+    }
+    return lmin
+}
+
+# 计算前缀长度（被strip掉的部分）
+function prefix_len(s,    t) {
+    t = s
+    if (sub(/^run_before_/, "", t)) return length(s) - length(t)
+    t = s
+    if (sub(/^run_after_/, "", t)) return length(s) - length(t)
+    t = s
+    if (sub(/^run_/, "", t)) return length(s) - length(t)
+    return 0
+}
+
+# 输出文件名，高亮前缀（阶段首个）或差异首字符
+function print_filename_with_diff(fname, prev_fname, is_phase_first,    \
+    s_cur, s_prev, cplen, plen, diff_pos, arr, n, i) {
+
+    plen = prefix_len(fname)
+
+    # 阶段首个文件：高亮前缀
+    if (is_phase_first) {
+        n = split_chars(fname, arr)
+        if (plen > 0) {
+            printf MAGENTA
+            for (i = 1; i <= plen; i++) printf "%s", arr[i]
+            printf RESET
+            for (i = plen + 1; i <= n; i++) printf "%s", arr[i]
+        } else {
+            printf "%s", fname
+        }
+        return
+    }
+
+    if (prev_fname == "" || prev_fname == fname) {
+        printf "%s", fname
+        return
+    }
+
+    # 去前缀后缀后比较
+    s_cur = strip_for_compare(fname)
+    s_prev = strip_for_compare(prev_fname)
+    cplen = common_prefix_len(s_cur, s_prev)
+
+    # 映射回原文件名中的位置：前缀长度 + 差异位置
+    plen = prefix_len(fname)
+    diff_pos = plen + cplen + 1
+
+    n = split_chars(fname, arr)
+    if (diff_pos > n || diff_pos < 1) {
+        printf "%s", fname
+        return
+    }
+
+    # 输出：前部分 + 高亮首字符 + 剩余部分
+    for (i = 1; i < diff_pos; i++) printf "%s", arr[i]
+    printf MAGENTA "%s" RESET, arr[diff_pos]
+    for (i = diff_pos + 1; i <= n; i++) printf "%s", arr[i]
+}
+
 function flush_buf() {
     if (buf_filename == "") return
     if (buf_filename ~ /\.tmpl$/) {
@@ -33,14 +128,16 @@ function flush_buf() {
     } else {
         type_tag = "[file]"
     }
-    printf "%2d %s %s  %s\n", buf_seq, type_tag, buf_filename, DIM buf_actions RESET
+    printf "%2d %s ", buf_seq, type_tag
+    print_filename_with_diff(buf_filename, buf_prev_filename, buf_is_phase_first)
+    printf "  %s\n", DIM buf_actions RESET
     buf_filename = ""
     buf_actions = ""
     buf_seq = 0
 }
 
 function print_change(added) {
-    printf GREEN "   ＋ 部署文件: [%s]" RESET "\n", added
+    printf GREEN "   + 部署文件: [%s]" RESET "\n", added
 }
 
 {
@@ -93,7 +190,7 @@ function print_change(added) {
         if (file_change != "") {
             print_change(file_change)
         }
-        buf_actions = buf_actions " → " action_icon(action)
+        buf_actions = buf_actions " -> " action_icon(action)
     } else {
         # 新文件，先输出缓存
         flush_buf()
@@ -102,14 +199,18 @@ function print_change(added) {
         if (phase != prev_phase) {
             if (prev_phase != "") printf "\n"
             if (phase == "run_before") {
-                printf BOLD YELLOW "━━━ run_before（前置脚本）━━━" RESET "\n"
+                printf BOLD YELLOW "--- run_before（前置脚本）---" RESET "\n"
             } else if (phase == "apply_run" || phase == "apply_file") {
                 if (prev_phase != "apply_run" && prev_phase != "apply_file") {
-                    printf BOLD GREEN "━━━ apply（主处理）━━━" RESET "\n"
+                    printf BOLD GREEN "--- apply（主处理）---" RESET "\n"
+                    phase_first = 1
                 }
             }
             if (phase == "run_after" && prev_phase != "run_after") {
-                printf BOLD CYAN "━━━ run_after（后置脚本）━━━" RESET "\n"
+                printf BOLD CYAN "--- run_after（后置脚本）---" RESET "\n"
+            }
+            if (phase != "apply_run" && phase != "apply_file") {
+                phase_first = 1
             }
             prev_phase = phase
         }
@@ -121,6 +222,10 @@ function print_change(added) {
 
         # 开始缓存新文件
         seq++
+        buf_prev_filename = prev_filename
+        buf_is_phase_first = phase_first
+        phase_first = 0
+        prev_filename = filename
         buf_filename = filename
         buf_actions = action_icon(action)
         buf_seq = seq
@@ -129,7 +234,7 @@ function print_change(added) {
 
 END {
     flush_buf()
-    printf "\n" BOLD "━━━ 统计 ━━━" RESET "\n"
+    printf "\n" BOLD "--- 统计 ---" RESET "\n"
     printf "总条目数: %d\n", seq
     n_final = split(prev_files, fa, " ")
     printf "最终文件数: %d\n", n_final
