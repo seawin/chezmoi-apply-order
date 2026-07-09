@@ -5,12 +5,10 @@
 ```bash
 source /path/to/test-before.sh
 bash cz-test-again.sh
+# all-overwrite
 
-# 无如下配置
-# [status]
-# exclude = ["scripts"]
-cz status | sort
-
-# 从日志获取顺序
-
+# 从日志获取顺序，请使用gawk（macOS、Ubuntu都未内置）
+awk -f analyze.awk chezmoi-exec-order.log
 ```
+
+![analyze-view](./analyze-view.png)
