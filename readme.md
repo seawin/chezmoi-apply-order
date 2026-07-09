@@ -10,3 +10,5 @@ bash cz-test-again.sh
 # 从日志获取顺序，请使用gawk（macOS、Ubuntu都未内置）
 awk -f analyze.awk chezmoi-exec-order.log
 ```
+
+![analyze-view](./analyze-view.png)
