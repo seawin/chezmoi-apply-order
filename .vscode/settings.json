@@ -1,0 +1,7 @@
+{
+  "explorer.fileNesting.enabled": true,
+  "explorer.fileNesting.patterns": {
+    "*-普通文本文件": "${capture}-普通文本模版文件.tmpl, ${capture}-普通sh文件.sh, ${capture}-普通sh模版文件.sh.tmpl",
+    "run_*-run文件-无前缀.sh": "run_${capture}-run模版文件-无前缀.sh.tmpl, run_after_${capture}-run文件-after.sh, run_after_${capture}-run模版文件-after.sh.tmpl, run_before_${capture}-run文件-before.sh, run_before_${capture}-run模版文件-before.sh.tmpl",
+  }
+}
