@@ -1,2 +1,2 @@
 # echo -e "[$(date +%H:%M:%S.%3N)] 执行 $@ \t\t\t$(declare -p BASH_SOURCE)" >> ./chezmoi-exec-order.log
-echo "[$(date +%H:%M:%S.%3N)] 执行 $@ : $(cd $(realpath $(dirname ${BASH_SOURCE[0]}))/destination-dir; echo *)" >> $(realpath $(dirname ${BASH_SOURCE[0]}))/chezmoi-exec-order.log
+echo "[$(date +%H:%M:%S.%3N)] 执行 $@ : $(cd $(realpath $(dirname ${BASH_SOURCE[0]}))/destination-dir; echo */* *;)" >> $(realpath $(dirname ${BASH_SOURCE[0]}))/chezmoi-exec-order.log
