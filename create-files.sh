@@ -2,7 +2,7 @@ rm -rf ./source-dir destination-dir
 mkdir source-dir
 
 path=$(realpath $(dirname $0))
-echo  path: $path
+# echo  path: $path
 
 for((i=0;i<5;i++)); do
   cat > source-dir/0$i-普通文本文件<<EOF
@@ -53,6 +53,11 @@ source $path/lib.sh run_after_0$i-run模版文件-after.sh.tmpl 开始
 source $path/lib.sh run_after_0$i-run模版文件-after.sh.tmpl 结束
 EOF
 
+  mkdir -p source-dir/0$i
+  cat > source-dir/0$i/run_02-run文件-无前缀.sh<<EOF
+#!/usr/bin/env bash
+source $path/lib.sh 0$i/run_02-run文件-无前缀.sh
+EOF
 done
 
 mkdir destination-dir
