@@ -253,15 +253,6 @@ function find_next_filename(from_idx,    j) {
         # 新文件：刷出缓存
         flush_buf()
 
-        # 文件间部署文件（归入前一个阶段）
-        if (file_change != "") {
-            n_change = split(file_change, change_arr, " ")
-            sort_array(change_arr, n_change)
-            for (ci = 1; ci <= n_change; ci++) {
-                add_deploy(change_arr[ci])
-            }
-        }
-
         # 阶段变化
         if (phase != prev_phase) {
             if (prev_phase != "") add_blank()
@@ -279,6 +270,15 @@ function find_next_filename(from_idx,    j) {
                 phase_first = 1
             }
             prev_phase = phase
+        }
+
+        # 文件间部署文件
+        if (file_change != "") {
+            n_change = split(file_change, change_arr, " ")
+            sort_array(change_arr, n_change)
+            for (ci = 1; ci <= n_change; ci++) {
+                add_deploy(change_arr[ci])
+            }
         }
 
         # 缓存新文件
@@ -302,7 +302,7 @@ END {
             printf "\n"
         } else if (etype[i] == "deploy") {
             next_fname = find_next_filename(i)
-            printf GREEN "   + 部署文件: " RESET
+            printf GREEN "  +[部署] " RESET
             print_filename_with_diff(efname[i], next_fname, 0)
             printf "\n"
         } else if (etype[i] == "main") {
