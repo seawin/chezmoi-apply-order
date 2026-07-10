@@ -26,7 +26,7 @@ source $path/lib.sh 0$i-run文件-无前缀.sh 结束
 EOF
   cat > source-dir/run_0$i-run模版文件-无前缀.sh.tmpl<<EOF
 #!/usr/bin/env bash
-# {{- output "bash" "$path/lib.sh" "run_0$i-run模版文件-无前缀.sh.tmpl 模版渲染" }}
+# {{- output "bash" "$path/lib.sh" "0$i-run模版文件-无前缀.sh.tmpl 模版渲染" }}
 source $path/lib.sh 0$i-run模版文件-无前缀.sh.tmpl 开始
 source $path/lib.sh 0$i-run模版文件-无前缀.sh.tmpl 结束
 EOF
@@ -37,7 +37,7 @@ source $path/lib.sh 0$i-run文件-before.sh 结束
 EOF
   cat > source-dir/run_before_0$i-run模版文件-before.sh.tmpl<<EOF
 #!/usr/bin/env bash
-# {{- output "bash" "$path/lib.sh" "run_before_0$i-run模版文件-before.sh.tmpl 模版渲染" }}
+# {{- output "bash" "$path/lib.sh" "0$i-run模版文件-before.sh.tmpl 模版渲染" }}
 source $path/lib.sh 0$i-run模版文件-before.sh.tmpl 开始
 source $path/lib.sh 0$i-run模版文件-before.sh.tmpl 结束
 EOF
@@ -48,7 +48,7 @@ source $path/lib.sh 0$i-run文件-after.sh 结束
 EOF
   cat > source-dir/run_after_0$i-run模版文件-after.sh.tmpl<<EOF
 #!/usr/bin/env bash
-# {{- output "bash" "$path/lib.sh" "run_after_0$i-run模版文件-after.sh.tmpl 模版渲染" }}
+# {{- output "bash" "$path/lib.sh" "0$i-run模版文件-after.sh.tmpl 模版渲染" }}
 source $path/lib.sh 0$i-run模版文件-after.sh.tmpl 开始
 source $path/lib.sh 0$i-run模版文件-after.sh.tmpl 结束
 EOF
