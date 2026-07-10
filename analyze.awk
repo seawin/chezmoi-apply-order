@@ -253,6 +253,26 @@ function find_next_filename(from_idx,    j) {
         # 新文件：刷出缓存
         flush_buf()
 
+        # 部署文件归属判断：
+        # - 进入 after 阶段的部署文件 → 属于 apply 阶段末尾
+        # - before 阶段开头的部署文件 → 属于初始状态（放在 header 前）
+        # - apply 阶段开头的部署文件 → 保持现状（放在 header 后）
+        deploy_before_header = 0
+        if (phase != prev_phase && file_change != "") {
+            if (phase == "run_after") deploy_before_header = 1
+            if (phase == "run_before" && prev_phase == "") deploy_before_header = 1
+        }
+
+        # 阶段头之前的部署文件
+        if (deploy_before_header) {
+            n_change = split(file_change, change_arr, " ")
+            sort_array(change_arr, n_change)
+            for (ci = 1; ci <= n_change; ci++) {
+                add_deploy(change_arr[ci])
+            }
+            file_change = ""
+        }
+
         # 阶段变化
         if (phase != prev_phase) {
             if (prev_phase != "") add_blank()
@@ -272,7 +292,7 @@ function find_next_filename(from_idx,    j) {
             prev_phase = phase
         }
 
-        # 文件间部署文件
+        # 阶段头之后的部署文件（apply 开头等）
         if (file_change != "") {
             n_change = split(file_change, change_arr, " ")
             sort_array(change_arr, n_change)
