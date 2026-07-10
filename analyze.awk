@@ -91,11 +91,16 @@ function print_filename_with_diff(fname, next_fname, is_phase_first,    \
 
     if (is_phase_first) {
         n = split_chars(fname, arr)
-        if (plen > 0) {
+        # 高亮 -before 或 -after 子串
+        hl_start = 0; hl_len = 0
+        if (match(fname, /-before/)) { hl_start = RSTART; hl_len = RLENGTH }
+        else if (match(fname, /-after/)) { hl_start = RSTART; hl_len = RLENGTH }
+        if (hl_start > 0) {
+            for (i = 1; i < hl_start; i++) printf "%s", arr[i]
             printf MAGENTA
-            for (i = 1; i <= plen; i++) printf "%s", arr[i]
+            for (i = hl_start; i < hl_start + hl_len; i++) printf "%s", arr[i]
             printf RESET
-            for (i = plen + 1; i <= n; i++) printf "%s", arr[i]
+            for (i = hl_start + hl_len; i <= n; i++) printf "%s", arr[i]
         } else {
             printf "%s", fname
         }
@@ -198,8 +203,8 @@ function find_next_filename(from_idx,    j) {
     }
     sub(/^无前缀 /, "", filename)
 
-    if (filename ~ /^run_before_/) phase = "run_before"
-    else if (filename ~ /^run_after_/) phase = "run_after"
+    if (filename ~ /-before/) phase = "run_before"
+    else if (filename ~ /-after/) phase = "run_after"
     else if (filename ~ /^run_/) phase = "apply_run"
     else phase = "apply_file"
 
@@ -207,7 +212,16 @@ function find_next_filename(from_idx,    j) {
     file_change = ""
     if (files_str != prev_files && files_str != "*") {
         if (prev_files == "*" || prev_files == "") {
-            file_change = files_str
+            # 过滤掉 * 等非实际文件
+            n_curr = split(files_str, curr_arr, " ")
+            added = ""
+            for (i = 1; i <= n_curr; i++) {
+                if (curr_arr[i] !~ /\*/) {
+                    if (added != "") added = added " "
+                    added = added curr_arr[i]
+                }
+            }
+            file_change = added
         } else {
             n_prev = split(prev_files, prev_arr, " ")
             n_curr = split(files_str, curr_arr, " ")
@@ -215,7 +229,7 @@ function find_next_filename(from_idx,    j) {
             for (i = 1; i <= n_prev; i++) seen[prev_arr[i]] = 1
             added = ""
             for (i = 1; i <= n_curr; i++) {
-                if (!(curr_arr[i] in seen)) {
+                if (!(curr_arr[i] in seen) && curr_arr[i] !~ /\*/) {
                     if (added != "") added = added " "
                     added = added curr_arr[i]
                 }
@@ -239,6 +253,15 @@ function find_next_filename(from_idx,    j) {
         # 新文件：刷出缓存
         flush_buf()
 
+        # 文件间部署文件（归入前一个阶段）
+        if (file_change != "") {
+            n_change = split(file_change, change_arr, " ")
+            sort_array(change_arr, n_change)
+            for (ci = 1; ci <= n_change; ci++) {
+                add_deploy(change_arr[ci])
+            }
+        }
+
         # 阶段变化
         if (phase != prev_phase) {
             if (prev_phase != "") add_blank()
@@ -256,15 +279,6 @@ function find_next_filename(from_idx,    j) {
                 phase_first = 1
             }
             prev_phase = phase
-        }
-
-        # 文件间部署文件
-        if (file_change != "") {
-            n_change = split(file_change, change_arr, " ")
-            sort_array(change_arr, n_change)
-            for (ci = 1; ci <= n_change; ci++) {
-                add_deploy(change_arr[ci])
-            }
         }
 
         # 缓存新文件
